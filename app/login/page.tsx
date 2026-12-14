@@ -27,30 +27,38 @@ export default function LoginPage() {
     setNeedsVerification(false)
     setIsLoading(true)
 
-    const supabase = createClient()
+    try {
+      const supabase = createClient()
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
 
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    if (signInError) {
-      setIsLoading(false)
-      if (signInError.message.includes("Email not confirmed")) {
-        setNeedsVerification(true)
-        setError("Por favor, confirma tu correo electrónico antes de iniciar sesión.")
-      } else if (signInError.message.includes("Invalid login credentials")) {
-        setError("Correo o contraseña incorrectos.")
-      } else {
-        setError(signInError.message)
+      if (signInError) {
+        if (signInError.message.includes("Email not confirmed")) {
+          setNeedsVerification(true)
+          setError("Por favor, confirma tu correo electrónico antes de iniciar sesión.")
+        } else if (signInError.message.includes("Invalid login credentials")) {
+          setError("Correo o contraseña incorrectos.")
+        } else if (signInError.message.toLowerCase().includes("fetch")) {
+          setError("No se pudo conectar con el servicio de inicio de sesión. Revisa tu conexión e inténtalo de nuevo.")
+        } else {
+          setError("No se pudo iniciar sesión. Inténtalo de nuevo más tarde.")
+        }
+        return
       }
-      return
-    }
 
-    if (data.user) {
-      toast.success("Inicio de sesión exitoso")
-      const userType = data.user.user_metadata?.tipo || "alumno"
-      router.push(userType === "asesor" ? "/dashboard-asesor" : "/dashboard")
+      if (data.user) {
+        toast.success("Inicio de sesión exitoso")
+        const userType = data.user.user_metadata?.tipo || "alumno"
+        router.push(userType === "asesor" ? "/dashboard-asesor" : "/dashboard")
+      } else {
+        setError("No se pudo verificar tu sesión. Inténtalo de nuevo.")
+      }
+    } catch {
+      setError("No se pudo conectar con el servicio de inicio de sesión. Revisa tu conexión e inténtalo de nuevo.")
+    } finally {
+      setIsLoading(false)
     }
   }
 
